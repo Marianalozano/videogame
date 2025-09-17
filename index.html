@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Bottle Pop · Canvas Game</title>
+
+  <!-- Bootstrap 5 -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+
+  <style>
+    /* Tema rosita */
+    :root{
+      --pink-50:#fff1f7;
+      --pink-100:#ffe4ec;
+      --pink-200:#ffd1e1;
+      --pink-300:#ffb3cf;
+      --pink-400:#f472b6;
+      --pink-500:#ec4899;
+      --pink-600:#db2777;
+      --text:#432a36;
+      --muted:#7a3b58;
+      --wood:#c29a75;
+      --sand:#f7e4c5;
+      --ink:#111827;
+      --card:#ffffff;
+    }
+    body{ background: var(--pink-50); color: var(--text); }
+    .title {
+      font-weight: 900; letter-spacing:.3px; color: var(--pink-600);
+      text-align:center; margin: 18px 0 6px;
+    }
+    .subtitle{ text-align:center; color:var(--muted); margin-bottom: 14px; }
+
+    .canvas-shell{
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .game-card{
+      border: 1px solid var(--pink-300);
+      border-radius: 18px;
+      box-shadow: 0 14px 40px rgba(236,72,153,.15);
+      background: var(--card);
+    }
+
+    /* HUD */
+    .hud{
+      display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center;
+      margin-bottom: 10px;
+    }
+    .badge-pink{ background: var(--pink-500)!important; color:white!important; }
+    .badge-soft{ background: var(--pink-200)!important; color:var(--muted)!important; }
+
+    /* Barra de progreso */
+    .progress-wrap{
+      width: min(860px, 92%);
+      margin: 0 auto 10px;
+    }
+    .level-progress{
+      position: relative;
+      height: 12px; border-radius: 999px; overflow: hidden;
+      background: rgba(236,72,153,.15);
+      box-shadow: inset 0 0 0 1px rgba(236,72,153,.2);
+    }
+    .level-progress > .fill{
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--pink-500), var(--pink-400));
+      transition: width .25s ease;
+    }
+    .level-progress > .label{
+      position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+      font-size: 12px; color: #5b3246; font-weight: 700;
+      text-shadow: 0 1px 0 #fff8;
+    }
+
+    /* Canvas */
+    #canvas{
+      display:block; margin:10px auto 4px; border-radius:16px;
+      box-shadow:
+        inset 0 0 0 1px rgba(0,0,0,.06),
+        0 10px 24px rgba(17,24,39,.06);
+      background:
+        linear-gradient(#bfe3ff 64%, var(--sand) 64%); /* cielo + arena */
+      cursor: none; /* usamos la mira */
+    }
+
+    /* Botón */
+    .btn-outline-pink{ border-color: var(--pink-500); color: var(--pink-600); }
+    .btn-outline-pink:hover{ background: var(--pink-500); color:white; border-color: var(--pink-500); }
+
+    /* Overlay de inicio */
+    .start-overlay{
+      position: fixed; inset:0; background: radial-gradient(ellipse at center, rgba(255,228,236,.85), rgba(255,228,236,.95));
+      display:flex; align-items:center; justify-content:center; z-index: 10;
+    }
+    .start-card{
+      background: var(--card);
+      border:1px solid var(--pink-300);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 16px 48px rgba(236,72,153,.2);
+      width: min(560px, 92%);
+      text-align:center;
+    }
+    .start-card h2{ font-weight:800; color:var(--pink-600); margin:0 0 8px; }
+    .start-card p{ color:var(--muted); margin:0 0 10px; }
+    .kbd{ font-weight:700; background:#fff; border:1px solid #eee; border-radius:6px; padding:2px 6px; }
+
+    footer{ text-align:center; color:var(--muted); margin-top:10px; }
+  </style>
+</head>
+<body>
+
+  <h1 class="title">Bottle Pop · Canvas Game</h1>
+  <p class="subtitle">Haz clic para tronar botellas. ¡Suma puntos y sube de nivel!</p>
+
+  <div class="canvas-shell px-3 pb-4">
+    <div class="game-card p-3 p-md-4">
+      <!-- HUD -->
+      <div class="hud">
+        <span class="badge badge-pink" id="levelBadge">Nivel: 1</span>
+        <span class="badge badge-pink" id="scoreBadge">Puntaje: 0</span>
+        <span class="badge badge-soft" id="hitsBadge">Aciertos: 0/10</span>
+        <span class="badge badge-soft" id="missBadge">Fallos: 0</span>
+        <span class="badge badge-soft" id="ammoBadge">Balas: ∞</span>
+        <span class="badge badge-soft" id="mouseBadge">Mira: (0, 0)</span>
+      </div>
+
+      <!-- Barra de progreso -->
+      <div class="progress-wrap">
+        <div class="level-progress" id="levelProgress">
+          <div class="fill" id="progressFill"></div>
+          <div class="label" id="progressLabel">0%</div>
+        </div>
+      </div>
+
+      <!-- Canvas -->
+      <canvas id="canvas" width="860" height="480"></canvas>
+
+      <!-- Controles -->
+      <div class="text-center mt-3">
+        <button id="restartBtn" class="btn btn-sm btn-outline-pink fw-bold">
+          🔄 Reiniciar
+        </button>
+      </div>
+
+      <div class="text-center mt-3 small" style="color:var(--muted)">
+        Consejo: apunta a la botella; si alguna se escapa el juego termina.
+      </div>
+    </div>
+
+    <footer>Desarrollo de ambientes virtuales</footer>
+  </div>
+
+  <!-- Overlay de inicio -->
+  <div class="start-overlay" id="startOverlay" role="dialog" aria-modal="true">
+    <div class="start-card">
+      <h2>¿Listo para jugar?</h2>
+      <p>Truena <b>todas</b> las botellas del nivel. Si una se escapa, se termina.</p>
+      <p class="mb-2">Controles: <span class="kbd">Click</span> para disparar · <span class="kbd">Reiniciar</span> para volver a empezar</p>
+      <button id="startBtn" class="btn btn-outline-pink fw-bold">🚀 Comenzar</button>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
